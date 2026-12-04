@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "drydock"
+version = "0.1.0"
+description = "A small update app for sleepy-arch"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+gui = ["PySide6"]
+test = ["pytest"]
+
+[project.scripts]
+drydock = "drydock.cli:main"
+
+[project.gui-scripts]
+drydock-gui = "drydock.gui:main"
+
+[tool.setuptools.packages.find]
+include = ["drydock*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

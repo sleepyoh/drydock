@@ -1,0 +1,38 @@
+# Maintainer: sleepyoh
+pkgname=drydock
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Small update app for sleepy-arch, a bootc image"
+arch=(any)
+url="https://github.com/sleepyoh/drydock"
+license=(GPL-3.0-or-later)
+depends=(python pyside6 polkit openssh)
+makedepends=(git python-build python-installer python-setuptools python-wheel)
+checkdepends=(python-pytest)
+source=("$pkgname::git+https://github.com/sleepyoh/drydock.git")
+sha256sums=('SKIP')
+
+# Version from pyproject.toml, plus the commit count and hash, e.g. 0.1.0.r12.abc1234
+pkgver() {
+  cd "$pkgname"
+  printf '%s.r%s.%s' \
+    "$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -n1)" \
+    "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cd "$pkgname"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  cd "$pkgname"
+  QT_QPA_PLATFORM=offscreen PYTHONPATH="$PWD" python -m pytest -q -p no:cacheprovider
+}
+
+package() {
+  cd "$pkgname"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 data/drydock.desktop "$pkgdir/usr/share/applications/drydock.desktop"
+  install -Dm644 data/drydock.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/drydock.svg"
+}

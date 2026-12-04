@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+build/
+packaging/arch/*.tar.*
+packaging/arch/src/
+packaging/arch/pkg/
+packaging/arch/drydock/
+packaging/arch/*.pkg.tar.*

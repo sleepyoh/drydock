@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- a ship standing in a dry dock -->
+  <rect width="128" height="128" rx="24" fill="#24506e"/>
+  <path d="M14 48h12v48h76V48h12v62H14z" fill="#9fb3c1"/>
+  <path d="M34 60h60l-10 26H44z" fill="#e8734a"/>
+  <path d="M46 44h30v12H46z" fill="#ffffff"/>
+  <path d="M56 26h10v14H56z" fill="#f2c14e"/>
+  <path d="M48 88h6v8h-6zM74 88h6v8h-6z" fill="#ffffff"/>
+</svg>
