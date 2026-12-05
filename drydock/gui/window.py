@@ -21,13 +21,14 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
+    QSizePolicy,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from drydock import builds, changes, news, registry, system
+from drydock import builds, changes, local, news, registry, system
 from drydock.progress import Progress
 
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
@@ -171,7 +172,7 @@ class DaysDialog(QDialog):
 
     def __init__(self, background: Background, can_switch: bool, parent: QWidget | None = None):
         super().__init__(parent)
-        self.setWindowTitle("Other days")
+        self.setWindowTitle("Register")
         self.resize(560, 520)
         self.background, self.can_switch = background, can_switch
         self.chosen: str | None = None
@@ -295,7 +296,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("drydock")
-        self.resize(680, 600)
+        self.resize(800, 600)
         self.background = Background(self)
         self.generation = 0  # results from before the last refresh are dropped
         self.closed = False
@@ -309,6 +310,8 @@ class MainWindow(QMainWindow):
         self.builds_known = False
         self.job: QProcess | None = None
         self.job_title = ""
+        self.job_bootc = True  # its output and exit code are bootc's and pkexec's
+        self.vm: QProcess | None = None  # the test VM, which runs next to other commands
         self.build_log: BuildLogDialog | None = None
 
         self.heading = PlainLabel()
@@ -330,12 +333,34 @@ class MainWindow(QMainWindow):
         self.btn_main.clicked.connect(self.main_action)
         self.btn_rollback = QPushButton("Roll back")
         self.btn_rollback.clicked.connect(self.roll_back)
-        self.btn_days = QPushButton("Other days…")
+        self.btn_days = QPushButton("Register")
         self.btn_days.clicked.connect(self.other_days)
+
+        # the image on this PC
+        self.btn_pbuild = QPushButton("Pbuild")
+        self.btn_pbuild.setToolTip("Build, rechunk and push the image on this PC")
+        self.btn_pbuild.clicked.connect(self.build_and_push)
+        self.btn_local_build = QPushButton("Build")
+        self.btn_local_build.setToolTip("Build and rechunk the image on this PC")
+        self.btn_local_build.clicked.connect(self.local_build)
+        self.btn_push = QPushButton("Push")
+        self.btn_push.setToolTip("Push the image built on this PC to the registry")
+        self.btn_push.clicked.connect(self.push)
+        self.btn_disk = QPushButton("Disk")
+        self.btn_disk.setToolTip("Make a disk image for the test VM")
+        self.btn_disk.clicked.connect(self.make_disk)
+        self.btn_vm = QPushButton("Run-vm")
+        self.btn_vm.setToolTip("Start the disk image in the test VM")
+        self.btn_vm.clicked.connect(self.run_vm)
+        self.disk_dot = QLabel("●")
         buttons = QHBoxLayout()
-        for b in (self.btn_main, self.btn_rollback, self.btn_days):
+        for b in (
+            self.btn_main, self.btn_rollback, self.btn_days,
+            self.btn_pbuild, self.btn_local_build, self.btn_push, self.btn_disk, self.btn_vm,
+        ):
+            b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)  # together they fill the row
             buttons.addWidget(b)
-        buttons.addStretch()
+        buttons.addWidget(self.disk_dot)
 
         self.builds_label = PlainLabel("Server builds:  loading…")
         self.btn_build = QPushButton("Build")
@@ -372,6 +397,8 @@ class MainWindow(QMainWindow):
 
         app_menu = self.menuBar().addMenu("&drydock")
         app_menu.addAction("Refresh", QKeySequence("F5"), self.refresh)
+        self.act_clean = app_menu.addAction("Clean up podman", self.clean)
+        self.act_delete_disk = app_menu.addAction("Delete disk image", self.delete_disk)
         app_menu.addAction("Quit", QKeySequence("Ctrl+Q"), self.close)
         self.refresh()
 
@@ -499,9 +526,23 @@ class MainWindow(QMainWindow):
         self.btn_days.setEnabled(idle)
         self.btn_build.setEnabled(idle and self.builds_known)
 
+        disk = local.disk_time()
+        self.disk_dot.setStyleSheet(f"color: {'#27ae60' if disk else '#da4453'}")
+        self.disk_dot.setToolTip(f"Disk image from {local_time(disk)}" if disk else "No disk image")
+        self.btn_pbuild.setEnabled(idle)
+        self.btn_local_build.setEnabled(idle)
+        self.act_clean.setEnabled(idle)
+        self.act_delete_disk.setEnabled(idle and bool(disk) and self.vm is None)
+        self.btn_push.setEnabled(idle)
+        self.btn_disk.setEnabled(idle and self.vm is None)
+        disk_busy = not idle and self.job_title in ("Disk", "Delete disk image")
+        self.btn_vm.setEnabled(bool(disk) and self.vm is None and not disk_busy)
+
     # ------------------------------------------------------------ commands
 
-    def run_command(self, title: str, command: list[str], on_success=None, tag: str = "") -> None:
+    def run_command(
+        self, title: str, command: list[str], on_success=None, tag: str = "", bootc: bool = True
+    ) -> None:
         """Run a command and show its output in the log. `tag` is the image it downloads, if any."""
         if self.job is not None:
             return
@@ -517,7 +558,7 @@ class MainWindow(QMainWindow):
         p.errorOccurred.connect(
             lambda err: self._job_finished(None, on_success) if err == QProcess.FailedToStart else None
         )
-        self.job, self.job_title = p, title
+        self.job, self.job_title, self.job_bootc = p, title, bootc
         self.log.show()
         self.log.add(f"{title}…\n")
         self._update()
@@ -558,7 +599,7 @@ class MainWindow(QMainWindow):
         self.progress_label.hide()
         self.progress_bar.hide()
         title, error = self.job_title, self.job.errorString()
-        output = self.log.toPlainText().rpartition(f"{title}…\n")[2]
+        output = self.log.toPlainText().rpartition(f"{title}…\n")[2] if self.job_bootc else ""
         # bootc doesn't download an image the PC already has
         previous = "existing Some(Rollback)" in output or ("No changes in" in output and self._differs())
         self.job.deleteLater()
@@ -576,7 +617,7 @@ class MainWindow(QMainWindow):
                 on_success()
         elif code is None:
             message = f"{title} couldn't start: {error}"
-        elif code in (126, 127):  # pkexec
+        elif self.job_bootc and code in (126, 127):  # pkexec
             message = f"{title} was cancelled: no permission was given at the password prompt."
         else:
             message = f"{title} failed (exit code {code}). The log shows why."
@@ -616,6 +657,71 @@ class MainWindow(QMainWindow):
         if d.exec() and d.chosen:
             self.switch(d.chosen)
 
+    # ------------------------------------------------------------ the image on this PC
+
+    def local_build(self) -> None:
+        self.run_command("Build", local.build_command(), bootc=False)
+
+    def build_and_push(self) -> None:
+        if confirm(
+            self, "Pbuild",
+            "Build the image on this PC and push it to the registry?\n\nIt becomes the new latest.",
+        ):
+            self.run_command("Pbuild", local.build_push_command(), bootc=False)
+
+    def push(self) -> None:
+        if confirm(
+            self, "Push",
+            "Push the image built on this PC to the registry?\n\nIt becomes the new latest.",
+        ):
+            self.run_command("Push", local.push_command(), bootc=False)
+
+    def make_disk(self) -> None:
+        disk = local.disk_time()
+        if not disk or confirm(
+            self, "Disk", f"Replace the disk image from {local_time(disk)}?\n\nEverything in the test VM is lost."
+        ):
+            self.run_command("Disk", local.disk_command(), bootc=False)
+
+    def delete_disk(self) -> None:
+        if confirm(self, "Delete disk image", "Delete the disk image?\n\nEverything in the test VM is lost."):
+            self.run_command("Delete disk image", local.delete_disk_command(), bootc=False)
+
+    def clean(self) -> None:
+        if confirm(
+            self, "Clean up podman",
+            "Delete unnamed images older than a day, and leftover build containers?\n\n"
+            "Don't do this while a build runs in a terminal: it would break.",
+        ):
+            self.run_command("Clean up podman", local.clean_command(), bootc=False)
+
+    def run_vm(self) -> None:
+        p = self.vm = QProcess(self)
+        self.log.follow(p)
+        p.finished.connect(lambda code, status: self._vm_finished(code if status == QProcess.NormalExit else -1))
+        p.errorOccurred.connect(lambda err: self._vm_finished(None) if err == QProcess.FailedToStart else None)
+        self.log.show()
+        self.log.add("Run-vm…\n")
+        self._update()
+        program, *args = local.vm_command()
+        p.start(program, args)
+
+    def _vm_finished(self, code: int | None) -> None:
+        error = self.vm.errorString()
+        self.vm.deleteLater()
+        self.vm = None
+        ended = code in (0, 143)  # systemd-vmspawn is terminated (143) when the VM shuts down
+        if ended:
+            message = "Run-vm: done"
+        elif code is None:
+            message = f"Run-vm couldn't start: {error}"
+        else:
+            message = f"Run-vm failed (exit code {code}). The log shows why."
+        self.log.add(f"{message}\n\n")
+        self._update()
+        if not ended:
+            warn(self, message)
+
     # ------------------------------------------------------------ news and builds
 
     def open_news(self, item: QListWidgetItem) -> None:
@@ -650,6 +756,10 @@ class MainWindow(QMainWindow):
         if self.job is not None and self.job_title != "Restart":
             event.ignore()
             QMessageBox.information(self, "drydock", f"{self.job_title} is still running. Wait until it's done.")
+            return
+        if self.vm is not None and self.job_title != "Restart":
+            event.ignore()
+            QMessageBox.information(self, "drydock", "The test VM is still running. Shut it down first.")
             return
         self.closed = True
         self.generation += 1

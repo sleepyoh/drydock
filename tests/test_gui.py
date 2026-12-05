@@ -10,7 +10,7 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 
 from PySide6.QtCore import QProcess, Qt, QThreadPool  # noqa: E402
 
-from drydock import builds, changes, news, registry, system  # noqa: E402
+from drydock import builds, changes, local, news, registry, system  # noqa: E402
 from drydock.gui import window as win  # noqa: E402
 
 OLD = {"linux": "7.3.5-1", "mesa": "26.1.0-1", "nano": "9.0-1"}
@@ -45,6 +45,7 @@ class Fake:
         self.started = []
         self.command = ["true"]
         self.log_command = ["true"]
+        self.disk = None
 
 
 @pytest.fixture(scope="module")
@@ -69,6 +70,9 @@ def core(monkeypatch):
     monkeypatch.setattr(system, "switch_command", lambda tag: [*fake.command])
     monkeypatch.setattr(system, "rollback_command", lambda: [*fake.command])
     monkeypatch.setattr(system, "restart_command", lambda: [*fake.command])
+    for name in ("build", "build_push", "push", "disk", "delete_disk", "clean", "vm"):
+        monkeypatch.setattr(local, f"{name}_command", lambda: [*fake.command])
+    monkeypatch.setattr(local, "disk_time", lambda: fake.disk)
     monkeypatch.setattr(registry, "image", lambda tag="latest": give(fake.images[tag]))
     monkeypatch.setattr(registry, "days", lambda: give(fake.days))
     monkeypatch.setattr(changes, "compare", lambda old, new: DIFF)
@@ -93,10 +97,11 @@ def settle(app, until=lambda: True):
     """Wait for background reads, the reads they start, and `until`."""
     end = time.monotonic() + 10
     while time.monotonic() < end:
+        done = until()  # before the reads: a command that ends starts new ones
         for _ in range(3):
             QThreadPool.globalInstance().waitForDone(5000)
             app.processEvents()
-        if until():
+        if done and until():
             return
         time.sleep(0.01)
     raise AssertionError("timed out")
@@ -118,6 +123,9 @@ def open_window(app, core):
         if w.job:
             w.job.kill()
             settle(app, lambda: w.job is None)
+        if w.vm:
+            w.vm.kill()
+            settle(app, lambda: w.vm is None)
         w.close()
     settle(app)
 
@@ -377,3 +385,70 @@ def test_many_changes_can_be_scrolled(app, open_window, core, monkeypatch):
     monkeypatch.setattr(changes, "compare", lambda old, new: changes.Changes([], many, []))
     w = open_window()
     assert w.changes.tree.topLevelItemCount() == 500 and w.changes.tree.verticalScrollBar().maximum() > 400
+
+
+def test_local_build_and_push(app, open_window, core, popups):
+    core.command = ["echo", "No changes in: x"]  # only bootc's own output has a special meaning
+    w = open_window()
+    run(app, w, w.btn_local_build)
+    assert popups == [] and "Build: done" in w.log.toPlainText()
+    run(app, w, w.btn_push)
+    assert popups == ["Push"] and "Push: done" in w.log.toPlainText()
+    core.command = ["sh", "-c", "exit 127"]
+    run(app, w, w.btn_local_build)
+    assert "Build failed (exit code 127)" in popups[-1]
+
+
+def test_disk(app, open_window, core, popups):
+    w = open_window()
+    assert w.disk_dot.toolTip() == "No disk image" and not w.btn_vm.isEnabled()
+    w.btn_disk.click()
+    core.disk = when(4)
+    settle(app, lambda: w.job is None)
+    assert popups == []  # nothing to replace
+    assert "4 Dec" in w.disk_dot.toolTip() and w.btn_vm.isEnabled()
+    run(app, w, w.btn_disk)
+    assert popups == ["Disk"]
+
+
+def test_pbuild_and_menu(app, open_window, core, popups):
+    core.disk = when(4)
+    w = open_window()
+    for name, start in (
+        ("Pbuild", w.btn_pbuild.click), ("Clean up podman", w.act_clean.trigger),
+        ("Delete disk image", w.act_delete_disk.trigger),
+    ):
+        start()
+        settle(app, lambda: w.job is None)
+        assert popups[-1] == name and f"{name}: done" in w.log.toPlainText()
+    core.disk = None
+    w.refresh()
+    assert not w.act_delete_disk.isEnabled()
+
+
+def test_vm_runs_next_to_other_commands(app, open_window, core, popups):
+    core.disk, core.command = when(4), SLEEP
+    w = open_window()
+    w.btn_vm.click()
+    assert not w.btn_vm.isEnabled() and not w.btn_disk.isEnabled()
+    assert w.btn_main.isEnabled() and w.btn_local_build.isEnabled()
+    assert not w.close() and "still running" in popups[-1]
+    w.vm.kill()
+    settle(app, lambda: w.vm is None)
+    assert "Run-vm failed" in popups[-1] and w.btn_vm.isEnabled()
+
+
+def test_vm_shut_down(app, open_window, core, popups):
+    core.disk, core.command = when(4), ["sh", "-c", "exit 143"]
+    w = open_window()
+    w.btn_vm.click()
+    settle(app, lambda: w.vm is None)
+    assert popups == [] and "Run-vm: done" in w.log.toPlainText()
+
+
+def test_vm_cant_start(app, open_window, core, popups):
+    core.disk, core.command = when(4), ["/no/such/program"]
+    w = open_window()
+    w.btn_vm.click()
+    settle(app, lambda: w.vm is None)
+    assert "couldn't start" in popups[-1]
