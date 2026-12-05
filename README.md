@@ -7,7 +7,8 @@ the sleepy-arch folder at the top of `drydock/local.py`.
 - Shows which image the PC runs, whether a newer one is ready and which packages changed
 - Updates, rolls back or goes back to a specific day, and reminds you when the PC isn't tracking `latest`
 - Compares two days, shows new Arch news, and starts and follows builds on the server
-- Builds and pushes the image on this PC, runs it in a test VM and cleans up podman
+- Builds and pushes the image on this PC in the flavor picked next to the buttons (kde, template, …), runs
+  it in a test VM and cleans up podman
 
 ```
 drydock-gui                  the window

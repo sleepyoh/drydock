@@ -10,6 +10,7 @@ from PySide6.QtCore import QObject, QProcess, QRunnable, Qt, QThreadPool, QUrl, 
 from PySide6.QtGui import QDesktopServices, QFont, QKeySequence, QTextCursor
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QComboBox,
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -313,6 +314,7 @@ class MainWindow(QMainWindow):
         self.job_bootc = True  # its output and exit code are bootc's and pkexec's
         self.vm: QProcess | None = None  # the test VM, which runs next to other commands
         self.build_log: BuildLogDialog | None = None
+        self.disk_flavor: str | None = None  # of the disk image Disk made, while drydock is open
 
         self.heading = PlainLabel()
         f = self.heading.font()
@@ -336,7 +338,10 @@ class MainWindow(QMainWindow):
         self.btn_days = QPushButton("Register")
         self.btn_days.clicked.connect(self.other_days)
 
-        # the image on this PC
+        # the image on this PC, in the flavor picked here
+        self.flavor = QComboBox()
+        self.flavor.addItems(local.flavors())
+        self.flavor.setToolTip("Flavor for the buttons on the right")
         self.btn_pbuild = QPushButton("Pbuild")
         self.btn_pbuild.setToolTip("Build, rechunk and push the image on this PC")
         self.btn_pbuild.clicked.connect(self.build_and_push)
@@ -359,6 +364,8 @@ class MainWindow(QMainWindow):
             self.btn_pbuild, self.btn_local_build, self.btn_push, self.btn_disk, self.btn_vm,
         ):
             b.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)  # together they fill the row
+            if b is self.btn_pbuild:
+                buttons.addWidget(self.flavor)
             buttons.addWidget(b)
         buttons.addWidget(self.disk_dot)
 
@@ -528,7 +535,9 @@ class MainWindow(QMainWindow):
 
         disk = local.disk_time()
         self.disk_dot.setStyleSheet(f"color: {'#27ae60' if disk else '#da4453'}")
-        self.disk_dot.setToolTip(f"Disk image from {local_time(disk)}" if disk else "No disk image")
+        which = f" ({self.disk_flavor})" if self.disk_flavor else ""
+        self.disk_dot.setToolTip(f"Disk image{which} from {local_time(disk)}" if disk else "No disk image")
+        self.flavor.setEnabled(idle)
         self.btn_pbuild.setEnabled(idle)
         self.btn_local_build.setEnabled(idle)
         self.act_clean.setEnabled(idle)
@@ -659,32 +668,45 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ the image on this PC
 
+    def _new_latest(self, flavor: str) -> str:
+        if flavor == "kde":
+            return "It becomes the new latest."
+        return "It's a separate image: this PC doesn't update from it."
+
     def local_build(self) -> None:
-        self.run_command("Build", local.build_command(), bootc=False)
+        self.run_command("Build", local.build_command(self.flavor.currentText()), bootc=False)
 
     def build_and_push(self) -> None:
+        flavor = self.flavor.currentText()
         if confirm(
             self, "Pbuild",
-            "Build the image on this PC and push it to the registry?\n\nIt becomes the new latest.",
+            f"Build the {flavor} image on this PC and push it to the registry?\n\n{self._new_latest(flavor)}",
         ):
-            self.run_command("Pbuild", local.build_push_command(), bootc=False)
+            self.run_command("Pbuild", local.build_push_command(flavor), bootc=False)
 
     def push(self) -> None:
+        flavor = self.flavor.currentText()
         if confirm(
             self, "Push",
-            "Push the image built on this PC to the registry?\n\nIt becomes the new latest.",
+            f"Push the {flavor} image built on this PC to the registry?\n\n{self._new_latest(flavor)}",
         ):
-            self.run_command("Push", local.push_command(), bootc=False)
+            self.run_command("Push", local.push_command(flavor), bootc=False)
 
     def make_disk(self) -> None:
-        disk = local.disk_time()
+        flavor, disk = self.flavor.currentText(), local.disk_time()
         if not disk or confirm(
-            self, "Disk", f"Replace the disk image from {local_time(disk)}?\n\nEverything in the test VM is lost."
+            self, "Disk",
+            f"Replace the disk image from {local_time(disk)} with one of the {flavor} image?\n\n"
+            "Everything in the test VM is lost.",
         ):
-            self.run_command("Disk", local.disk_command(), bootc=False)
+            self.disk_flavor = None  # the old disk is deleted first
+            self.run_command(
+                "Disk", local.disk_command(flavor), lambda: setattr(self, "disk_flavor", flavor), bootc=False
+            )
 
     def delete_disk(self) -> None:
         if confirm(self, "Delete disk image", "Delete the disk image?\n\nEverything in the test VM is lost."):
+            self.disk_flavor = None
             self.run_command("Delete disk image", local.delete_disk_command(), bootc=False)
 
     def clean(self) -> None:

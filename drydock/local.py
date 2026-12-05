@@ -23,22 +23,37 @@ def _just(*args: str) -> list[str]:
     return ["just", "--justfile", str(FOLDER / "Justfile"), *args]
 
 
-def build_command() -> list[str]:
-    # two calls: "just build rechunk" would build an image called rechunk
-    return ["sh", "-c", '"$@" build && "$@" rechunk', "sh", *_just()]
+def flavors() -> list[str]:
+    """The image's flavors (folders in flavors/), kde first. Just kde if the folder can't be read."""
+    try:
+        names = sorted(p.name for p in (FOLDER / "flavors").iterdir() if p.is_dir())
+    except OSError:
+        return ["kde"]
+    return sorted(names, key=lambda name: name != "kde") or ["kde"]
 
 
-def build_push_command() -> list[str]:
-    return ["sh", "-c", '"$@" build && "$@" rechunk && "$@" push', "sh", *_just()]
+def _just_steps(flavor: str, *steps: str) -> list[str]:
+    """Several just recipes for one flavor, each only if the one before worked."""
+    # separate calls: "just build rechunk" would build a flavor called rechunk
+    script = " && ".join(f'"$@" {step} "$FLAVOR"' for step in steps)
+    return ["sh", "-c", f'FLAVOR="$1"; shift; {script}', "sh", flavor, *_just()]
 
 
-def push_command() -> list[str]:
-    return _just("push")
+def build_command(flavor: str) -> list[str]:
+    return _just_steps(flavor, "build", "rechunk")
 
 
-def disk_command() -> list[str]:
+def build_push_command(flavor: str) -> list[str]:
+    return _just_steps(flavor, "build", "rechunk", "push")
+
+
+def push_command(flavor: str) -> list[str]:
+    return _just("push", flavor)
+
+
+def disk_command(flavor: str) -> list[str]:
     """Replaces the disk image if there is one."""
-    return _just("disk-image")
+    return _just("disk-image", flavor)
 
 
 def delete_disk_command() -> list[str]:

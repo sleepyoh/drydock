@@ -45,6 +45,7 @@ class Fake:
         self.started = []
         self.command = ["true"]
         self.log_command = ["true"]
+        self.calls = []  # arguments of the local commands, e.g. ("template",)
         self.disk = None
 
 
@@ -71,7 +72,8 @@ def core(monkeypatch):
     monkeypatch.setattr(system, "rollback_command", lambda: [*fake.command])
     monkeypatch.setattr(system, "restart_command", lambda: [*fake.command])
     for name in ("build", "build_push", "push", "disk", "delete_disk", "clean", "vm"):
-        monkeypatch.setattr(local, f"{name}_command", lambda: [*fake.command])
+        monkeypatch.setattr(local, f"{name}_command", lambda *args: fake.calls.append(args) or [*fake.command])
+    monkeypatch.setattr(local, "flavors", lambda: ["kde", "template"])
     monkeypatch.setattr(local, "disk_time", lambda: fake.disk)
     monkeypatch.setattr(registry, "image", lambda tag="latest": give(fake.images[tag]))
     monkeypatch.setattr(registry, "days", lambda: give(fake.days))
@@ -397,6 +399,20 @@ def test_local_build_and_push(app, open_window, core, popups):
     core.command = ["sh", "-c", "exit 127"]
     run(app, w, w.btn_local_build)
     assert "Build failed (exit code 127)" in popups[-1]
+
+
+def test_flavor(app, open_window, core, popups):
+    w = open_window()
+    assert w.flavor.currentText() == "kde"
+    run(app, w, w.btn_local_build)
+    w.flavor.setCurrentText("template")
+    run(app, w, w.btn_push)
+    w.btn_disk.click()
+    assert not w.flavor.isEnabled()
+    core.disk = when(4)
+    settle(app, lambda: w.job is None)
+    assert core.calls == [("kde",), ("template",), ("template",)]
+    assert w.flavor.isEnabled() and "(template)" in w.disk_dot.toolTip()
 
 
 def test_disk(app, open_window, core, popups):
