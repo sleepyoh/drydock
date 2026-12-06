@@ -153,7 +153,7 @@ def test_update_ready(open_window):
         ("linux", "7.3.5-1  →  7.3.6-1"), ("mesa", "26.1.0-1  →  26.2.0-1"),
         ("gamescope", "new  3.20-1"), ("nano", "removed"),
     ]
-    assert w.builds_label.text() == "Server builds:  bootc-arch ok   plasma ok   gnome ok"
+    assert w.builds_label.text() == "Server builds:  b-a-kde ok   b-a-gnome ok   f-kde ok   f-gnome ok"
 
 
 def test_local_time(monkeypatch):
@@ -343,15 +343,15 @@ def test_other_days(app, open_window, core):
 def test_build_follows_the_log_until_closed(app, open_window, core, popups):
     core.log_command = SLEEP
     w = open_window()
-    w.build("plasma")
+    w.build("f-kde")
     settle(app, lambda: w.build_log is not None)
-    assert popups == ["Build"] and core.started == ["plasma"]
+    assert popups == ["Build"] and core.started == ["f-kde"]
     first = w.build_log.process
     assert first.state() != QProcess.NotRunning
     w.build_log.reject()
     assert first.state() == QProcess.NotRunning
 
-    w.build("bootc-arch")
+    w.build("b-a-kde")
     settle(app, lambda: w.build_log.process is not first)
     assert w.close()  # a log doesn't keep the window open
     assert w.build_log.process.state() == QProcess.NotRunning
@@ -359,13 +359,13 @@ def test_build_follows_the_log_until_closed(app, open_window, core, popups):
 
 def test_build_refused(app, open_window, monkeypatch, popups):
     def refuse(name):
-        raise builds.BuildError("bootc-arch is already building")
+        raise builds.BuildError("b-a-kde is already building")
 
     monkeypatch.setattr(builds, "start", refuse)
     w = open_window()
-    w.build("bootc-arch")
+    w.build("b-a-kde")
     settle(app)
-    assert popups[-1] == "bootc-arch is already building" and w.build_log is None
+    assert popups[-1] == "b-a-kde is already building" and w.build_log is None
 
 
 def test_progress_bar(app, open_window, core):

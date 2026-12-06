@@ -16,7 +16,7 @@ def pc(monkeypatch):
     monkeypatch.setattr(system, "restart_pending", lambda: True)
     latest = registry.Image("latest", "sha256:b", LATER, {"linux": "7.3-1", "nano": "8-1"})
     monkeypatch.setattr(registry, "image", lambda tag="latest": latest)
-    monkeypatch.setattr(builds, "status", lambda: [builds.Build("bootc-arch", "ok", BUILT, LATER)])
+    monkeypatch.setattr(builds, "status", lambda: [builds.Build("b-a-kde", "ok", BUILT, LATER)])
 
 
 def fail(error):
@@ -31,7 +31,7 @@ def test_status(pc, capsys):
     out = capsys.readouterr().out
     assert "Not tracking latest: this PC stays on 3 Dec\n" in out
     assert "3 Dec 16:05" in out and "4 Dec 17:40  (update ready)" in out
-    assert "waiting for a restart" in out and "bootc-arch build  ok" in out
+    assert "waiting for a restart" in out and "b-a-kde build     ok" in out
 
 
 def test_status_unreachable(pc, monkeypatch, capsys):

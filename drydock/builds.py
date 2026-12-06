@@ -7,7 +7,15 @@ from dataclasses import dataclass
 from datetime import datetime
 
 SERVER = "192.168.1.40"
-NAMES = ("bootc-arch", "plasma", "gnome")  # build-<name>.service
+# Short name in the menu -> the build's systemd user unit on the server.
+# b- is bootc-arch (Arch), f- the Fedora images (sleepy-kde, sleepy-gnome).
+UNITS = {
+    "b-a-kde": "build-bootc-arch.service",
+    "b-a-gnome": "build-bootc-arch-gnome.service",
+    "f-kde": "build-plasma.service",
+    "f-gnome": "build-gnome.service",
+}
+NAMES = tuple(UNITS)
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", SERVER]
 PROPERTIES = "Id,ActiveState,ExecMainStartTimestamp,ExecMainExitTimestamp"
 
@@ -26,14 +34,14 @@ class Build:
 
 def status() -> list[Build]:
     """Today's builds, in the order of NAMES."""
-    units = " ".join(f"build-{name}.service" for name in NAMES)
+    units = " ".join(UNITS.values())
     output = _ssh(f"systemctl --user show {units} -p {PROPERTIES} --timestamp=unix")
     found = {}
     for block in output.strip().split("\n\n"):
         unit = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
         found[unit.get("Id")] = unit
     try:
-        return [_build(name, found[f"build-{name}.service"]) for name in NAMES]
+        return [_build(name, found[UNITS[name]]) for name in NAMES]
     except (KeyError, ValueError) as e:
         raise BuildError("The server gave an unusable build status") from e
 
@@ -64,7 +72,7 @@ def start(name: str) -> None:
     for build in status():
         if build.state == "running":
             raise BuildError(f"The {build.name} build is running. Wait until it's done")
-    _ssh(f"systemctl --user start --no-block build-{name}.service")
+    _ssh(f"systemctl --user start --no-block {UNITS[name]}")
 
 
 def _ssh(command: str) -> str:
@@ -83,4 +91,4 @@ def _ssh(command: str) -> str:
 
 def log_command(name: str) -> list[str]:
     """Command that follows the build's log until it's stopped."""
-    return [*SSH, f"journalctl --user -u build-{name}.service -f -n 50 -o cat"]
+    return [*SSH, f"journalctl --user -u {UNITS[name]} -f -n 50 -o cat"]
