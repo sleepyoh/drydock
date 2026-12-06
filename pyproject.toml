@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "drydock"
 version = "0.1.0"
-description = "A small update app for sleepy-arch"
+description = "A small update app for bootc-arch"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"

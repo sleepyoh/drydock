@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-FOLDER = Path.home() / "Documents/Projekt/bootc linux/Arch/sleepy-arch"
+FOLDER = Path.home() / "Documents/Projekt/bootc linux/Arch/bootc-arch"
 
 
 def disk_time() -> datetime | None:
