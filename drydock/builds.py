@@ -10,7 +10,7 @@ SERVER = "192.168.1.40"
 # Short name in the menu -> the build's systemd user unit on the server.
 # b- is bootc-arch (Arch), f- the Fedora images (sleepy-kde, sleepy-gnome).
 UNITS = {
-    "b-a-kde": "build-bootc-arch.service",
+    "b-a-kde": "build-bootc-arch-kde.service",
     "b-a-gnome": "build-bootc-arch-gnome.service",
     "f-kde": "build-plasma.service",
     "f-gnome": "build-gnome.service",
