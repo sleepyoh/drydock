@@ -76,4 +76,4 @@ def test_errors(server):
 
 def test_log_command():
     command = builds.log_command("f-kde")
-    assert command[0] == "ssh" and "-u build-plasma.service -f" in command[-1]
+    assert command[0] == "ssh" and "-u build-fedora-kde.service -f" in command[-1]
