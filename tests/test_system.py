@@ -7,7 +7,7 @@ from drydock import system
 
 ORIGIN = """\
 [origin]
-container-image-reference = ostree-unverified-image:docker://192.168.1.10:5000/sleepy-arch{tag}
+container-image-reference = ostree-unverified-image:docker://192.168.1.10:5000/bootc-arch-kde{tag}
 
 [boot]
 boot_type = bls
@@ -20,7 +20,7 @@ manifest_digest = sha256:d2c7dfcb
 @pytest.fixture
 def root(tmp_path, monkeypatch):
     """A fake booted image tracking latest."""
-    (tmp_path / "os-release").write_text("ID=arch\nIMAGE_ID=sleepy-arch\nIMAGE_VERSION=20261204.1636\n")
+    (tmp_path / "os-release").write_text("ID=arch\nIMAGE_ID=bootc-arch-kde\nIMAGE_VERSION=20261204.1636\n")
     (tmp_path / "cmdline").write_text("initrd=\\x rw composefs.digest=v1-sha512-12:def2d0 quiet\n")
     (tmp_path / "def2d0").mkdir()
     (tmp_path / "def2d0" / "def2d0.origin").write_text(ORIGIN.format(tag=":latest"))
@@ -76,7 +76,7 @@ def test_installed(monkeypatch):
 def test_commands():
     sh = ["pkexec", "sh", "-c", system.PROGRESS, "sh"]
     assert system.upgrade_command() == [*sh, "bootc", "upgrade"]
-    image = "192.168.1.10:5000/sleepy-arch:20261202"
+    image = "192.168.1.10:5000/bootc-arch-kde:20261202"
     assert system.switch_command("20261202") == [*sh, "bootc", "switch", image]
     assert system.rollback_command() == ["pkexec", "bootc", "rollback"]
     assert system.restart_command() == ["systemctl", "reboot"]

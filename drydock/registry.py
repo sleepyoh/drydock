@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 REGISTRY = "192.168.1.10:5000"
-IMAGE = "sleepy-arch"
+IMAGE = "bootc-arch-kde"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 TIMEOUT = 5  # seconds
 MAX_SIZE = 8 << 20  # bytes, for an answer and for an unpacked package list
@@ -30,13 +30,13 @@ class RegistryError(Exception):
 class Image:
     tag: str  # "latest" or "YYYYMMDD"
     digest: str  # manifest digest, "sha256:..."
-    built: datetime  # timezone-aware: sleepy.image-version if set, otherwise the config's "created"
-    packages: dict[str, str] | None  # name -> version, None if the image has no sleepy.packages label
+    built: datetime  # timezone-aware: bootc-arch.image-version if set, otherwise the config's "created"
+    packages: dict[str, str] | None  # name -> version, None if the image has no bootc-arch.packages label
     layers: dict[str, int] = field(default_factory=dict)  # ID -> size of the download
 
 
 def reference(tag: str) -> str:
-    """Full image name for bootc, e.g. 192.168.1.10:5000/sleepy-arch:latest."""
+    """Full image name for bootc, e.g. 192.168.1.10:5000/bootc-arch-kde:latest."""
     return f"{REGISTRY}/{IMAGE}:{tag}"
 
 
@@ -56,7 +56,7 @@ def image(tag: str = "latest") -> Image:
         content = json.loads(manifest)
         config = json.loads(_get(f"blobs/{content['config']['digest']}"))
         labels = config["config"].get("Labels") or {}
-        version, packages = labels.get("sleepy.image-version"), labels.get("sleepy.packages")
+        version, packages = labels.get("bootc-arch.image-version"), labels.get("bootc-arch.packages")
         return Image(
             tag=tag,
             digest=f"sha256:{hashlib.sha256(manifest).hexdigest()}",  # same as Docker-Content-Digest
@@ -79,7 +79,7 @@ def parse_packages(text: str) -> dict[str, str]:
 
 
 def _decode(label: str) -> dict[str, str]:
-    """The sleepy.packages label: pacman -Q, gzip, then base64."""
+    """The bootc-arch.packages label: pacman -Q, gzip, then base64."""
     packed = io.BytesIO(base64.b64decode(label, validate=True))
     return parse_packages(gzip.GzipFile(fileobj=packed).read(MAX_SIZE).decode())
 

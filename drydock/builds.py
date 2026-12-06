@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 SERVER = "192.168.1.40"
-NAMES = ("arch", "plasma", "gnome")  # build-<name>.service
+NAMES = ("bootc-arch", "plasma", "gnome")  # build-<name>.service
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", SERVER]
 PROPERTIES = "Id,ActiveState,ExecMainStartTimestamp,ExecMainExitTimestamp"
 

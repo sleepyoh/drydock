@@ -43,7 +43,7 @@ def running() -> Running:
     version = re.search(r'^IMAGE_VERSION="?([0-9.]+)', _read(OS_RELEASE), re.M)
     deployment = re.search(r"\bcomposefs\.digest=\S*:([0-9a-f]+)", _read(CMDLINE))
     if not version or not deployment:
-        raise StateError("This PC isn't running a sleepy-arch image")
+        raise StateError("This PC isn't running a bootc-arch image")
     try:
         origin = _origin(deployment[1])
         name = origin["origin"]["container-image-reference"].rpartition("/")[2]

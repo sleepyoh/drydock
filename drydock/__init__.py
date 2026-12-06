@@ -1,3 +1,3 @@
-"""A small update app for sleepy-arch."""
+"""A small update app for bootc-arch."""
 
 __version__ = "0.1.0"

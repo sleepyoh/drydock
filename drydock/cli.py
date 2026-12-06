@@ -54,7 +54,7 @@ def cmd_status(args) -> int:
     try:
         for build in builds.status():
             time = build.started if build.state == "running" else build.finished
-            print(f"{build.name + ' build':<14}{build.state:<9}{_when(time) if time else ''}".rstrip())
+            print(f"{build.name + ' build':<18}{build.state:<9}{_when(time) if time else ''}".rstrip())
     except builds.BuildError as e:
         print(f"Server builds: {e}")
     return 0
@@ -88,7 +88,7 @@ def _packages(tag: str) -> dict[str, str]:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="drydock", description="A small update app for sleepy-arch")
+    p = argparse.ArgumentParser(prog="drydock", description="A small update app for bootc-arch")
     p.add_argument("--version", action="version", version=f"drydock {__version__}")
     sub = p.add_subparsers(dest="cmd", metavar="COMMAND")
     s = sub.add_parser("status", help="show the running image, updates and server builds")

@@ -2,7 +2,7 @@
 Type=Application
 Name=drydock
 GenericName=System updates
-Comment=Update sleepy-arch, roll back or go back to a specific day
+Comment=Update bootc-arch, roll back or go back to a specific day
 Exec=drydock-gui
 Icon=drydock
 Terminal=false

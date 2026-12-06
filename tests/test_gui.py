@@ -153,7 +153,7 @@ def test_update_ready(open_window):
         ("linux", "7.3.5-1  →  7.3.6-1"), ("mesa", "26.1.0-1  →  26.2.0-1"),
         ("gamescope", "new  3.20-1"), ("nano", "removed"),
     ]
-    assert w.builds_label.text() == "Server builds:  arch ok   plasma ok   gnome ok"
+    assert w.builds_label.text() == "Server builds:  bootc-arch ok   plasma ok   gnome ok"
 
 
 def test_local_time(monkeypatch):
@@ -264,7 +264,7 @@ def test_failed_command(app, open_window, core, popups, code, text):
 # What bootc 1.17 prints
 @pytest.mark.parametrize("output, code, text", [
     ("Target image has the same fs-verity digest as the existing Some(Rollback) deployment.", 1, "Press Roll back"),
-    ("No changes in: 192.168.1.10:5000/sleepy-arch:latest", 0, "Press Roll back"),
+    ("No changes in: 192.168.1.10:5000/bootc-arch-kde:latest", 0, "Press Roll back"),
     ("Target image has the same fs-verity digest as the existing Some(Booted) deployment.", 1, "already runs"),
 ])
 def test_image_is_already_on_the_pc(app, open_window, core, popups, output, code, text):
@@ -351,7 +351,7 @@ def test_build_follows_the_log_until_closed(app, open_window, core, popups):
     w.build_log.reject()
     assert first.state() == QProcess.NotRunning
 
-    w.build("arch")
+    w.build("bootc-arch")
     settle(app, lambda: w.build_log.process is not first)
     assert w.close()  # a log doesn't keep the window open
     assert w.build_log.process.state() == QProcess.NotRunning
@@ -359,13 +359,13 @@ def test_build_follows_the_log_until_closed(app, open_window, core, popups):
 
 def test_build_refused(app, open_window, monkeypatch, popups):
     def refuse(name):
-        raise builds.BuildError("arch is already building")
+        raise builds.BuildError("bootc-arch is already building")
 
     monkeypatch.setattr(builds, "start", refuse)
     w = open_window()
-    w.build("arch")
+    w.build("bootc-arch")
     settle(app)
-    assert popups[-1] == "arch is already building" and w.build_log is None
+    assert popups[-1] == "bootc-arch is already building" and w.build_log is None
 
 
 def test_progress_bar(app, open_window, core):

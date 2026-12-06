@@ -1,4 +1,4 @@
-"""The image on this PC: the sleepy-arch folder's just recipes, and the test VM's disk image."""
+"""The image on this PC: the image repo folder's just recipes, and the test VM's disk image."""
 
 from __future__ import annotations
 

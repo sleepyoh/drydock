@@ -2,7 +2,7 @@
 pkgname=drydock
 pkgver=0.1.0
 pkgrel=1
-pkgdesc="Small update app for sleepy-arch, a bootc image"
+pkgdesc="Small update app for bootc-arch, a bootc image"
 arch=(any)
 url="https://github.com/sleepyoh/drydock"
 license=(GPL-3.0-or-later)
