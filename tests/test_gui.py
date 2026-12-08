@@ -153,7 +153,7 @@ def test_update_ready(open_window):
         ("linux", "7.3.5-1  →  7.3.6-1"), ("mesa", "26.1.0-1  →  26.2.0-1"),
         ("gamescope", "new  3.20-1"), ("nano", "removed"),
     ]
-    assert w.builds_label.text() == "Server builds:  b-a-kde ok   b-a-gnome ok   f-kde ok   f-gnome ok"
+    assert w.builds_label.text() == "Server builds:  b-a-kde ok   b-a-gnome ok   b-a-niri ok   f-kde ok   f-gnome ok"
 
 
 def test_local_time(monkeypatch):

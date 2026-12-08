@@ -40,7 +40,7 @@ def test_status(server):
     server.units["f-kde"] = ("failed", stamp(), stamp())
     server.units["f-gnome"] = ("activating", stamp(), "")
     assert [(b.name, b.state) for b in builds.status()] == [
-        ("b-a-kde", "ok"), ("b-a-gnome", "waiting"), ("f-kde", "failed"), ("f-gnome", "running")
+        ("b-a-kde", "ok"), ("b-a-gnome", "waiting"), ("b-a-niri", "waiting"), ("f-kde", "failed"), ("f-gnome", "running")
     ]
     assert builds.status()[0].finished.tzinfo
 

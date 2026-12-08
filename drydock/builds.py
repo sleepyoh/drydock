@@ -12,6 +12,7 @@ SERVER = "192.168.1.40"
 UNITS = {
     "b-a-kde": "build-bootc-arch-kde.service",
     "b-a-gnome": "build-bootc-arch-gnome.service",
+    "b-a-niri": "build-bootc-arch-niri.service",
     "f-kde": "build-fedora-kde.service",
     "f-gnome": "build-fedora-gnome.service",
 }
