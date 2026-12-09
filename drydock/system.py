@@ -41,18 +41,45 @@ class Running:
 def running() -> Running:
     """Read which image is running and the tag it came from."""
     version = re.search(r'^IMAGE_VERSION="?([0-9.]+)', _read(OS_RELEASE), re.M)
-    deployment = re.search(r"\bcomposefs\.digest=\S*:([0-9a-f]+)", _read(CMDLINE))
-    if not version or not deployment:
+    if not version:
         raise StateError("This PC isn't running a bootc-arch image")
+    origin = _booted()
     try:
-        origin = _origin(deployment[1])
-        name = origin["origin"]["container-image-reference"].rpartition("/")[2]
         return Running(
             built=registry.parse_version(version[1]),
-            tag=name.partition(":")[2] or "latest",
+            tag=_split(origin["origin"]["container-image-reference"])[2],
             digest=origin["image"]["manifest_digest"],
         )
-    except (configparser.Error, KeyError, ValueError) as e:
+    except (KeyError, ValueError) as e:
+        raise StateError("Can't read which image this PC is running") from e
+
+
+def tracked() -> tuple[str, str, str]:
+    """The registry, image and tag this PC updates from, e.g. ("192.168.1.10:5000", "bootc-arch-kde", "latest")."""
+    try:
+        return _split(_booted()["origin"]["container-image-reference"])
+    except (KeyError, ValueError) as e:
+        raise StateError("Can't read which image this PC is running") from e
+
+
+def _split(reference: str) -> tuple[str, str, str]:
+    """An origin's image reference, e.g. ostree-unverified-image:docker://192.168.1.10:5000/bootc-arch-kde:latest."""
+    name = reference.rpartition("//")[2].removeprefix("ostree-unverified-registry:")  # drop the transport
+    host, _, path = name.partition("/")
+    image, _, tag = path.partition("@")[0].partition(":")
+    if not host or not image:
+        raise ValueError(f"not an image reference: {reference}")
+    return host, image, tag or "latest"
+
+
+def _booted() -> configparser.ConfigParser:
+    """The .origin file of the deployment this PC booted."""
+    deployment = re.search(r"\bcomposefs\.digest=\S*:([0-9a-f]+)", _read(CMDLINE))
+    if not deployment:
+        raise StateError("This PC isn't running a bootc-arch image")
+    try:
+        return _origin(deployment[1])
+    except configparser.Error as e:
         raise StateError("Can't read which image this PC is running") from e
 
 

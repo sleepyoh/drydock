@@ -10,6 +10,13 @@ def test_disk_time(monkeypatch, tmp_path):
     assert local.disk_time().tzinfo
 
 
+def test_available(monkeypatch, tmp_path):
+    monkeypatch.setattr(local, "FOLDER", tmp_path)
+    assert not local.available()
+    (tmp_path / "Justfile").touch()
+    assert local.available()
+
+
 def test_flavors(monkeypatch, tmp_path):
     monkeypatch.setattr(local, "FOLDER", tmp_path)
     assert local.flavors() == ["kde"]  # no flavors folder

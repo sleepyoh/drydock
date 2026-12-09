@@ -1,8 +1,9 @@
 # drydock
 
-A small update app for bootc-arch, my own Arch Linux bootc image. It's made for that one setup: the
-registry and build server addresses are at the top of `drydock/registry.py` and `drydock/builds.py`, and
-the image repo's folder at the top of `drydock/local.py`.
+A small update app for bootc-arch, my own Arch Linux bootc image. It's made for that one setup. It reads
+the registry and image from what the machine itself tracks (bootc's origin file), so it works on any
+flavor. The build server's address is at the top of `drydock/builds.py`, and the image repo's folder at
+the top of `drydock/local.py`: the local build buttons only show when that folder exists.
 
 - Shows which image the PC runs, whether a newer one is ready and which packages changed
 - Updates, rolls back or goes back to a specific day, and reminds you when the PC isn't tracking `latest`

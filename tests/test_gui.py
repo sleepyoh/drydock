@@ -74,6 +74,7 @@ def core(monkeypatch):
     for name in ("build", "build_push", "push", "disk", "delete_disk", "clean", "vm"):
         monkeypatch.setattr(local, f"{name}_command", lambda *args: fake.calls.append(args) or [*fake.command])
     monkeypatch.setattr(local, "flavors", lambda: ["kde", "template"])
+    monkeypatch.setattr(local, "available", lambda: True)
     monkeypatch.setattr(local, "disk_time", lambda: fake.disk)
     monkeypatch.setattr(registry, "image", lambda tag="latest": give(fake.images[tag]))
     monkeypatch.setattr(registry, "days", lambda: give(fake.days))
@@ -440,6 +441,14 @@ def test_pbuild_and_menu(app, open_window, core, popups):
     core.disk = None
     w.refresh()
     assert not w.act_delete_disk.isEnabled()
+
+
+def test_no_local_buttons_without_the_repo(app, open_window, core, monkeypatch):
+    monkeypatch.setattr(local, "available", lambda: False)
+    w = open_window()
+    assert not w.btn_pbuild.isVisible() and not w.flavor.isVisible() and not w.disk_dot.isVisible()
+    assert not w.act_clean.isVisible() and not w.act_delete_disk.isVisible()
+    assert w.btn_main.isVisible() and w.btn_build.isVisible()
 
 
 def test_vm_runs_next_to_other_commands(app, open_window, core, popups):

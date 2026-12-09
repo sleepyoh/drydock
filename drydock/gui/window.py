@@ -368,6 +368,10 @@ class MainWindow(QMainWindow):
                 buttons.addWidget(self.flavor)
             buttons.addWidget(b)
         buttons.addWidget(self.disk_dot)
+        # without the image repo on this PC, only the buttons for the running system are shown
+        has_repo = local.available()
+        for w in (self.flavor, self.btn_pbuild, self.btn_local_build, self.btn_push, self.btn_disk, self.btn_vm, self.disk_dot):
+            w.setVisible(has_repo)
 
         self.builds_label = PlainLabel("Server builds:  loading…")
         self.btn_build = QPushButton("Build")
@@ -406,6 +410,8 @@ class MainWindow(QMainWindow):
         app_menu.addAction("Refresh", QKeySequence("F5"), self.refresh)
         self.act_clean = app_menu.addAction("Clean up podman", self.clean)
         self.act_delete_disk = app_menu.addAction("Delete disk image", self.delete_disk)
+        self.act_clean.setVisible(has_repo)
+        self.act_delete_disk.setVisible(has_repo)
         app_menu.addAction("Quit", QKeySequence("Ctrl+Q"), self.close)
         self.refresh()
 

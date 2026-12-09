@@ -8,6 +8,11 @@ from pathlib import Path
 FOLDER = Path.home() / "Documents/Projekt/bootc linux/Arch/bootc-arch"
 
 
+def available() -> bool:
+    """The image repo is on this PC. Without it the window has no local buttons."""
+    return (FOLDER / "Justfile").is_file()
+
+
 def disk_time() -> datetime | None:
     """When the disk image was last written to, None if there isn't one."""
     try:

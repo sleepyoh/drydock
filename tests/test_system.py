@@ -73,7 +73,26 @@ def test_installed(monkeypatch):
     assert system.installed() == {"linux": "7.3.6.arch1-2", "mesa": "1:26.2.0-1", "bootc": "1.17.5"}
 
 
-def test_commands():
+def test_tracked(root):
+    assert system.tracked() == ("192.168.1.10:5000", "bootc-arch-kde", "latest")
+    (root / "def2d0" / "def2d0.origin").write_text(ORIGIN.format(tag=":20261202"))
+    assert system.tracked() == ("192.168.1.10:5000", "bootc-arch-kde", "20261202")
+
+
+@pytest.mark.parametrize(
+    "reference, expected",
+    [
+        ("ostree-unverified-image:docker://192.168.1.10:5000/bootc-arch-niri:latest", ("192.168.1.10:5000", "bootc-arch-niri", "latest")),
+        ("ostree-unverified-registry:192.168.1.10:5000/bootc-arch-gnome", ("192.168.1.10:5000", "bootc-arch-gnome", "latest")),
+        ("docker://ghcr.io/sleepyoh/bootc-arch-gnome:20261202", ("ghcr.io", "sleepyoh/bootc-arch-gnome", "20261202")),
+        ("docker://ghcr.io/sleepyoh/bootc-arch-kde@sha256:abc", ("ghcr.io", "sleepyoh/bootc-arch-kde", "latest")),
+    ],
+)
+def test_split(reference, expected):
+    assert system._split(reference) == expected
+
+
+def test_commands(root):
     sh = ["pkexec", "sh", "-c", system.PROGRESS, "sh"]
     assert system.upgrade_command() == [*sh, "bootc", "upgrade"]
     image = "192.168.1.10:5000/bootc-arch-kde:20261202"

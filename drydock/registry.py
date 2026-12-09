@@ -1,4 +1,4 @@
-"""Read images from the local registry over HTTP, without downloading them."""
+"""Read images from the registry this PC updates from, over HTTP, without downloading them."""
 
 from __future__ import annotations
 
@@ -15,8 +15,6 @@ import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-REGISTRY = "192.168.1.10:5000"
-IMAGE = "bootc-arch-kde"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 TIMEOUT = 5  # seconds
 MAX_SIZE = 8 << 20  # bytes, for an answer and for an unpacked package list
@@ -37,7 +35,19 @@ class Image:
 
 def reference(tag: str) -> str:
     """Full image name for bootc, e.g. 192.168.1.10:5000/bootc-arch-kde:latest."""
-    return f"{REGISTRY}/{IMAGE}:{tag}"
+    host, image = _source()
+    return f"{host}/{image}:{tag}"
+
+
+def _source() -> tuple[str, str]:
+    """The registry and image this PC updates from, as bootc's origin file names them."""
+    from drydock import system  # here, not at the top: system imports this module
+
+    try:
+        host, image, _tag = system.tracked()
+    except system.StateError as e:
+        raise RegistryError(str(e)) from e
+    return host, image
 
 
 def days() -> list[str]:
@@ -85,13 +95,14 @@ def _decode(label: str) -> dict[str, str]:
 
 
 def _get(path: str, accept: str = "*/*") -> bytes:
-    request = urllib.request.Request(f"http://{REGISTRY}/v2/{IMAGE}/{path}", headers={"Accept": accept})
+    host, image = _source()
+    request = urllib.request.Request(f"http://{host}/v2/{image}/{path}", headers={"Accept": accept})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             return response.read(MAX_SIZE)
     except urllib.error.HTTPError as e:
         if e.code == 404:
-            raise RegistryError(f"The registry doesn't have {IMAGE} {path.rpartition('/')[2]}") from e
+            raise RegistryError(f"The registry doesn't have {image} {path.rpartition('/')[2]}") from e
         raise RegistryError(f"The registry answered with error {e.code}") from e
     except (OSError, http.client.HTTPException) as e:
-        raise RegistryError(f"Can't reach the registry at {REGISTRY}") from e
+        raise RegistryError(f"Can't reach the registry at {host}") from e

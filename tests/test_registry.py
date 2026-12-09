@@ -19,6 +19,7 @@ PACKAGES = base64.b64encode(gzip.compress(b"linux 7.3.6.arch1-2\nmesa 1:26.2.0-1
 def serve(monkeypatch):
     """Answer requests from a dict of paths. Returns the dict."""
     answers = {"tags/list": TAGS, "manifests/latest": MANIFEST}
+    monkeypatch.setattr(registry, "_source", lambda: ("192.168.1.10:5000", "bootc-arch-kde"))
 
     def urlopen(request, timeout):
         path = request.full_url.removeprefix("http://192.168.1.10:5000/v2/bootc-arch-kde/")
@@ -73,4 +74,21 @@ def test_errors(serve, monkeypatch):
 
     monkeypatch.setattr("urllib.request.urlopen", unreachable)
     with pytest.raises(registry.RegistryError, match="Can't reach"):
+        registry.image()
+
+
+def test_source_is_what_this_pc_tracks(monkeypatch):
+    """The image comes from bootc's origin file, so a laptop on another flavor reads its own image."""
+    monkeypatch.setattr("drydock.system.tracked", lambda: ("192.168.1.10:5000", "bootc-arch-niri", "latest"))
+    assert registry.reference("20261202") == "192.168.1.10:5000/bootc-arch-niri:20261202"
+
+
+def test_source_unknown(monkeypatch):
+    from drydock import system
+
+    def fail():
+        raise system.StateError("This PC isn't running a bootc-arch image")
+
+    monkeypatch.setattr(system, "tracked", fail)
+    with pytest.raises(registry.RegistryError, match="isn't running"):
         registry.image()
