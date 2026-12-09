@@ -451,6 +451,15 @@ def test_no_local_buttons_without_the_repo(app, open_window, core, monkeypatch):
     assert w.btn_main.isVisible() and w.btn_build.isVisible()
 
 
+def test_log_can_be_dragged_up(app, open_window, core):
+    w = open_window()
+    w.log.show()
+    app.processEvents()
+    log_height = w.splitter.sizes()[1]
+    w.splitter.moveSplitter(0, 1)  # as far up as it goes
+    assert w.splitter.sizes()[1] > log_height and w.btn_main.isVisible()
+
+
 def test_vm_runs_next_to_other_commands(app, open_window, core, popups):
     core.disk, core.command = when(4), SLEEP
     w = open_window()

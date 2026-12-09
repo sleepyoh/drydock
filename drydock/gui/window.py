@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QSizePolicy,
+    QSplitter,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -392,8 +393,9 @@ class MainWindow(QMainWindow):
         self.progress_label.hide()
         self.progress_bar.hide()
 
-        central = QWidget()
-        layout = QVBoxLayout(central)
+        top = QWidget()
+        layout = QVBoxLayout(top)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.heading)
         layout.addWidget(self.detail)
         layout.addWidget(self.changes, 2)
@@ -403,7 +405,15 @@ class MainWindow(QMainWindow):
         layout.addLayout(builds_row)
         layout.addWidget(self.progress_label)
         layout.addWidget(self.progress_bar)
-        layout.addWidget(self.log, 1)
+        # the log below a handle that can be dragged up, to see more of a command's output
+        self.splitter = QSplitter(Qt.Vertical)
+        self.splitter.addWidget(top)
+        self.splitter.addWidget(self.log)
+        self.splitter.setStretchFactor(0, 2)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.setChildrenCollapsible(False)
+        central = QWidget()
+        QVBoxLayout(central).addWidget(self.splitter)
         self.setCentralWidget(central)
 
         app_menu = self.menuBar().addMenu("&drydock")
